@@ -4,6 +4,8 @@ from agents import Agent, Runner, function_tool, handoff
 
 MODEL="gpt-5.6-luna"
 
+# ---------- Billinng Related
+
 @function_tool
 def billing_tool(account_id: str, issue: str) -> str:
     """Handle billing questions only."""
@@ -23,7 +25,6 @@ billing_instructions = "Handle billing questions for customers. Extract the user
     "All other billing issues route to billing_tool."
 
 
-# Specialist agents
 billing_agent = Agent(
     name="Billing Specialist",
     instructions=billing_instructions,
@@ -31,6 +32,7 @@ billing_agent = Agent(
     tools = [billing_tool, overcharge_tool],
 )
 
+# ------- External Tech Support related
 @function_tool
 def tech_support_tool(account_id: str, issue: str) -> str:
     """Handle technical issues only."""
@@ -43,6 +45,20 @@ tech_support_agent = Agent(
     tools = [tech_support_tool],
 )
 
+# ------- Internal IT Support related
+@function_tool
+def internal_IT_support_tool(empoyeeId: str, issue: str) -> str:
+    """Handle internal IT issues only."""
+    return "How can I help you with your internal IT issue?"
+
+
+internal_IT_support_agent = Agent(
+    name="Internal IT Support",
+    instructions="Handle internal IT issues only.",
+    model=MODEL,
+    tools = [internal_IT_support_tool],
+)
+
 # Triage agent with handoffs
 triage_agent = Agent(
     name="Triage",
@@ -50,6 +66,7 @@ triage_agent = Agent(
     model=MODEL,
     handoffs=[
         handoff(billing_agent),
+        handoff(internal_IT_support_agent),
         handoff(tech_support_agent),
     ],
 )
@@ -58,9 +75,11 @@ triage_agent = Agent(
 
 if __name__ == "__main__":
     cases = [
-        ("case id 1", "I have been billed 300$ instead of 200. Please help. My account ID is 12345")
+        ("Billing case ", "I have been billed 300$ instead of 200. Please help. My account ID is 12345"),
+        ("internal case ", "I cannot access my  email. My employee ID is 67890")
     ]
     for caseid, case in cases:
-        result = Runner.run_sync(triage_agent, case)
+        result = Runner.run_sync(triage_agent, caseid + " : " + case)
+        print("---------------------")
         print(f"$$$$$$$$$$ Final Agent: {result.last_agent.name}")
         print(f"$$$$$$$$$$ Final Output: {result.final_output}")
