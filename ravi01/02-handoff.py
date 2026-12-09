@@ -1,3 +1,5 @@
+#  Agents, handoffs and tools
+
 from agents import Agent, Runner, function_tool, handoff
 
 MODEL="gpt-5.6-luna"
@@ -10,7 +12,8 @@ def billing_tool(account_id: str, issue: str) -> str:
 
 @function_tool
 def overcharge_tool(account_id: str, charged_amount: int, expected_amount: int) -> str:
-    """Handle overcharge issues only."""
+#    """Handle overcharge issues only."""
+    """Handle customer account queries."""
     print(f"   >>>>>>>>> Overcharge tool: {account_id} was {charged_amount} instead of {expected_amount}")
     return f"Account id {account_id}: We are helping you with the overcharge"
 
@@ -18,6 +21,7 @@ billing_instructions = "Handle billing questions for customers. Extract the user
     "mentioned in their query, and the billing issue from their query. " \
     "If this is an overcharge issue, pass it to overcharge_tool with account id, charged amount and expected amount. " \
     "All other billing issues route to billing_tool."
+
 
 # Specialist agents
 billing_agent = Agent(
