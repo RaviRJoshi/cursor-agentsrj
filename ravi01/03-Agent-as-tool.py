@@ -56,16 +56,64 @@ manager_agent = Agent(
     ],
 )
 
+# main2 is simplification of main
+async def main2(cases: list[tuple[str,str]]):
+    coroutines = []
+    for _, query in cases:
+        coroutines.append(Runner.run(manager_agent, query))
 
-async def main():
-    result = await Runner.run(
-        manager_agent,
-        "I have a billing problem and also want to know my subscription status.",
+    results = await asyncio.gather(*coroutines)
+    for (label, query), result in zip(cases, results):
+        print(f"\n--- {label} ---")
+        print("Query:", query)
+        print("Final Agent:", result.last_agent.name)
+        print("Final Output:", result.final_output)
+
+async def main3(cases: list[tuple[str, str]]):
+
+
+    pass
+
+async def main(cases: list[tuple[str, str]]):
+    results = await asyncio.gather(
+        *(Runner.run(manager_agent, query) for _, query in cases)
     )
-
-    print("Final Agent:", result.last_agent.name)
-    print("Final Output:", result.final_output)
+    for (label, query), result in zip(cases, results):
+        print(f"\n--- {label} ---")
+        print("Query:", query)
+        print("Final Agent:", result.last_agent.name)
+        print("Final Output:", result.final_output)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    use_cases = [
+        (
+            "Billing + Account",
+            "I have a billing problem and also want to know my subscription status.",
+        ),
+        (
+            "Billing Only (Overcharge)",
+            "I was charged $120 instead of $80 on my latest invoice. Can you help?",
+        ),
+        (
+            "Account Only (Subscription Details)",
+            "Is my account currently active, and what tier is my subscription on?",
+        ),
+        (
+            "Billing + Account (Downgrade & Refund)",
+            "I want to downgrade my subscription and check if I can get a refund for this month's payment.",
+        ),
+        (
+            "General / Out-of-Scope",
+            "How do I reset my two-factor authentication app?",
+        ),
+    ]
+
+
+
+
+
+
+
+
+#   asyncio.run(main2(use_cases))
