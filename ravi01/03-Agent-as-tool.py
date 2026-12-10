@@ -69,11 +69,6 @@ async def main2(cases: list[tuple[str,str]]):
         print("Final Agent:", result.last_agent.name)
         print("Final Output:", result.final_output)
 
-async def main3(cases: list[tuple[str, str]]):
-
-
-    pass
-
 async def main(cases: list[tuple[str, str]]):
     results = await asyncio.gather(
         *(Runner.run(manager_agent, query) for _, query in cases)
@@ -108,12 +103,4 @@ if __name__ == "__main__":
             "How do I reset my two-factor authentication app?",
         ),
     ]
-
-
-
-
-
-
-
-
-#   asyncio.run(main2(use_cases))
+    asyncio.run(main(use_cases))
