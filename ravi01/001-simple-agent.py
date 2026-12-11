@@ -2,7 +2,8 @@
 from agents import Agent, Runner, function_tool
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
+
 
 
 @function_tool
@@ -29,12 +30,13 @@ agent = Agent(
     name="Math Agent",
     instructions="You are a helpful assistant and are good at math. "\
         "Watch instructions carefully",
-    model="gpt-5.5",
+    model="gpt-5.6-luna",
     tools=[multiply_tool, add_tool],
 )
 
 
 if __name__ == "__main__":
+    print("  >>> starting")
     cases = [
         "add 4 by 5",
         "multiply 4 by 5",

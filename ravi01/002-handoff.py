@@ -1,8 +1,23 @@
 #  Agents, handoffs and tools
+import os
 
-from agents import Agent, Runner, function_tool, handoff
+from agents import (
+    Agent,
+    OpenAIResponsesModel,
+    Runner,
+    function_tool,
+    handoff,
+    set_default_openai_key,
+)
+from dotenv import load_dotenv
+from openai import AsyncOpenAI
 
-MODEL="gpt-5.6-luna"
+load_dotenv(override=True)
+api_key = os.environ["OPENAI_API_KEY"]
+set_default_openai_key(api_key)
+MODEL_NAME="gpt-5.6-luna"
+MODEL=OpenAIResponsesModel( model=MODEL_NAME, openai_client=AsyncOpenAI(api_key=api_key)        )
+
 
 # ---------- Billinng Related
 
@@ -78,8 +93,11 @@ if __name__ == "__main__":
         ("Billing case ", "I have been billed 300$ instead of 200. Please help. My account ID is 12345"),
         ("internal case ", "I cannot access my  email. My employee ID is 67890")
     ]
+    print(">>>>  Starting Run\n")
     for caseid, case in cases:
         result = Runner.run_sync(triage_agent, caseid + " : " + case)
         print("---------------------")
-        print(f"$$$$$$$$$$ Final Agent: {result.last_agent.name}")
-        print(f"$$$$$$$$$$ Final Output: {result.final_output}")
+        print(f"$$$$$ Final Agent: {result.last_agent.name}")
+        print(f"$$$$$ Final Output: {result.final_output}")
+
+    print("\n>>>> Run completed")
