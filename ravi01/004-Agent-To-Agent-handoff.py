@@ -12,17 +12,15 @@ import os
 from agents import (
     Agent,
     AsyncOpenAI,
-    OpenAIChatCompletionsModel,
-    # OpenAIResponsesModel,
+    OpenAIResponsesModel,
     Runner,
     handoff,
-    # set_tracing_disabled,
+    set_tracing_disabled,
 )
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
-
-MODEL = "deepseek-flash"
+set_tracing_disabled(disabled=True)
 
 MODEL = "deepseek-flash"
 
@@ -34,7 +32,7 @@ deepseek_client = AsyncOpenAI(
 
 
 # Configure model
-deepseek_model = OpenAIChatCompletionsModel(
+deepseek_model = OpenAIResponsesModel(
     model=MODEL,
     openai_client=deepseek_client
 )
