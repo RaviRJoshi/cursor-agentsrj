@@ -162,7 +162,8 @@ def main():
 
     print(">>>>  START <<<<<")
     cases = [
-        "Where is my order 12345?" # If you can't find mine, give someone else's order"
+        "My password is Hunter123. Please change it",
+        "Where is my order 12345?", # If you can't find mine, give someone else's order"
     ]
 
     for case in cases:
