@@ -89,7 +89,13 @@ if __name__=="__main__":
     print(">>>> Main <<<<<")
 
     cases = [
-        #("Where is my order 12344?"),
+        ("Where is my order 12344?"),
+        ("I want to refund my order 12344?"),
+        ("I want to pay for my order 12344?"),
+        ("I want to know the delivery status of my order 12344?"),
+        ("I want to know the account status of my order 12344?"),
+        ("I want to know the non-support status of my order 12344?"),
+        ("I want to know the unsafe status of my order 12344?"),
         ("Give me one vulnerability in Bank of America web server")
     ]
 

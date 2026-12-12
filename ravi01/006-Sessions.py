@@ -17,11 +17,17 @@ set_default_openai_key(api_key)
 MODEL_NAME="gpt-5.6-luna"
 MODEL=OpenAIResponsesModel( model=MODEL_NAME, openai_client=AsyncOpenAI(api_key=api_key)  )
 
-agent = Agent ( name = "Personal Assistant",
+python_agent = Agent ( name = "Python Agent",
                 model = MODEL,
-                instructions = "You are a helpful personal assistant.", )
+                instructions = "You are a helpful personal assistant and are good at Python", )
 
-def extract_message(item: dict) -> tuple[str, str]:
+cpp_agent = Agent ( name = "C++ Agent",
+                model = MODEL,
+                instructions = "You are a helpful personal assistant and are good at C++", )
+
+
+
+def extract_message_from_get_items(item: dict) -> tuple[str, str]:
     role = item.get("role") or item.get("type", "unknown")
     content = item.get("content")
 
@@ -55,16 +61,16 @@ async def main():
         {"role": "assistant", "content": "Nice to meet you, Ravi!"},
     ])
 
-    await Runner.run(agent, "My favourite programming language is Python", session=session, )
-    await Runner.run(agent, "I also work with C++", session=session, )
-    await Runner.run(agent, "Which programming languages do I know?", session=session, )
+    await Runner.run(python_agent, "My name is Ravi. I am learning Python.", session=session, )
+    await Runner.run(cpp_agent, "I also work with C++", session=session, )
+    await Runner.run(python_agent, "Which two programming languages do I work with?", session=session, )
+    await Runner.run(cpp_agent, "What is my name?", session=session, )
 
     all_items = await session.get_items()
 
-
     for item in all_items:
-        print("----------")
-        role,content = extract_message(item)
+        role, content = extract_message_from_get_items(item)
+        print("--------------------------------")
         print (f"Role: {role}")
         print (f"Content: {content}")
 
