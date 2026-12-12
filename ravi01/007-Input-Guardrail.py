@@ -25,8 +25,9 @@ MODEL = OpenAIChatCompletionsModel(
         base_url="https://api.deepseek.com"    )   
 )
 
+# Input Guardrail
 # 1 Define structured output to capture guardrail classifier ourput
-class SupportCheck(BaseModel):
+class SupportInputCheck(BaseModel):
     category: Literal[
         "order_status",
         "refund",
@@ -39,8 +40,9 @@ class SupportCheck(BaseModel):
     reasoning: str
 
 # 2 an agent who'se job is classification
-classifier_agent = Agent(
+input_classifier_agent = Agent(
     name="Support Classifier",
+    model = MODEL,
     instructions="""
     Classify the user's message into exactly one of the following categories:
 
@@ -54,14 +56,14 @@ classifier_agent = Agent(
 
     Return the category and a brief explanation.
     """,
-    output_type=SupportCheck,
+    output_type=SupportInputCheck,
 )
 
 @input_guardrail
-async def support_guardrail(ctx, agent, input):
+async def support_input_guardrail(ctx, agent, input):
 
     result = await Runner.run( 
-        classifier_agent,  
+        input_classifier_agent,  
         input, 
         context = ctx.context, )
     
@@ -79,7 +81,7 @@ async def support_guardrail(ctx, agent, input):
 support_agent = Agent(
     name="Customer Support",
     instructions="You are a customer-support assistant.",
-    input_guardrails=[support_guardrail],
+    input_guardrails=[support_input_guardrail],
     model = MODEL
 )
 
