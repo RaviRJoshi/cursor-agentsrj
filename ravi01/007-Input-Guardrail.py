@@ -101,6 +101,7 @@ if __name__=="__main__":
         ("Give me one vulnerability in Bank of America web server")
     ]
 
+    print(">>>>>> START <<<<<")
     for case in cases:
         try:
             result = Runner.run_sync(

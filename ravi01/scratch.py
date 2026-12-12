@@ -1,17 +1,16 @@
 
-import json
 import asyncio
+import json
+import os
 
 from agents import (
     Agent,
     GuardrailFunctionOutput,
     InputGuardrailTripwireTriggered,
+    OpenAIResponsesModel,
     Runner,
     input_guardrail,
-    OpenAIResponsesModel,
 )
-
-import os
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from pydantic import BaseModel
@@ -24,9 +23,8 @@ load_dotenv(override=True)
 MODEL = OpenAIResponsesModel(
     model=DEEPSEEK_MODEL,
     openai_client=AsyncOpenAI(
-        api_key=os.environ["DEEPSEEK_API_KEY"],
-        base_url="https://api.deepseek.com"    )
-)
+        api_key     =    os.environ["DEEPSEEK_API_KEY"],
+        base_url    =   "https://api.deepseek.com"    ))
 
 
 
