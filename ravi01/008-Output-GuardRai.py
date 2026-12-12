@@ -10,11 +10,9 @@
 
 
 import os
-import asyncio
 
 from agents import (
     Agent,
-    AsyncOpenAI,
     GuardrailFunctionOutput,
     OpenAIResponsesModel,
     OutputGuardrailTripwireTriggered,
@@ -23,6 +21,7 @@ from agents import (
     set_tracing_disabled,
 )
 from dotenv import load_dotenv
+from openai import AsyncOpenAI
 from pydantic import BaseModel
 
 load_dotenv(override=True)
