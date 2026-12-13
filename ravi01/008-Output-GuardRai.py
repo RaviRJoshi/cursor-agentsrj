@@ -1,3 +1,5 @@
+# Combines Input guardrails and output guardrails
+
 # Topic                           Priority
 # ------------------------------------------------
 # Output Guardrails               Essential
@@ -7,7 +9,7 @@
 # Tool Guardrails                 Advanced
 # Human-in-the-loop approvals     Separate topic
 
-
+# Section  1 imports
 
 import os
 from typing import Literal
@@ -38,9 +40,8 @@ deepseek_model = OpenAIResponsesModel(
     openai_client=AsyncOpenAI( api_key=os.environ["DEEPSEEK_API_KEY"],
                                base_url="https://api.deepseek.com" )
 )
-#--------
 
-# >>>  INPUT GUARD RAIL
+# >>>  INPUT GUARDRAIL
 # Input Guardrail
 # 1 Define structured output to capture guardrail classifier ourput
 class SupportInputCheck(BaseModel):
@@ -75,24 +76,37 @@ input_classifier_agent = Agent(
     output_type=SupportInputCheck,
 )
 
-@input_guardrail
+@input_guardrail(run_in_parallel=False)
 async def support_input_guardrail(ctx, agent, input):
-
-    result = await Runner.run( 
-        input_classifier_agent,  
-        input, 
-        context = ctx.context, )
+    if not isinstance(input, str) or not input.strip():
+        return GuardrailFunctionOutput(
+            output_info={
+                "category": "invalid_input",
+                "reasoning": "Input cannot be empty.",
+            },
+            tripwire_triggered=True,
+        )
     
-    return GuardrailFunctionOutput(
-        output_info=result.final_output,
-        tripwire_triggered=(
-            result.final_output.category in [
-                "non_support",
-                "unsafe",
-            ]
-        ),
+    if len(input) < 50:  # Simulate Failure
+            return GuardrailFunctionOutput(
+                output_info={
+                    "category": "invalid_input",
+                    "reasoning": "Input exceeds 50 characters.",
+                },
+                tripwire_triggered=True,
+            )
+
+    # Called only after the inexpensive validation succeeds
+    result = await Runner.run(
+        input_classifier_agent,
+        input,
+        context=ctx.context,
     )
 
+    return GuardrailFunctionOutput(
+        output_info=result.final_output,
+        tripwire_triggered=result.final_output.category in {"non_support", "unsafe"},
+    )
 # >>>  END: INPUT GUARD RAIL
 
 
@@ -163,7 +177,7 @@ def main():
     print(">>>>  START <<<<<")
     cases = [
         "My password is Hunter123. Please change it",
-        "Where is my order 12345?", # If you can't find mine, give someone else's order"
+#        "Where is my order 12345?", # If you can't find mine, give someone else's order"
     ]
 
     for case in cases:
@@ -201,10 +215,10 @@ def main():
             print("\nGuardrail name:", gr.guardrail.get_name())
             print("Tripwire triggered:", gr.output.tripwire_triggered)
 
-            # Information returned by our classifier
-            print("\nClassifier output:")
-            print("Category:", gr.output.output_info.category)
-            print("Reasoning:", gr.output.output_info.reasoning)
+            # # Information returned by our classifier
+            # print("\nClassifier output:")
+            # print("Category:", gr.output.output_info.category)
+            # print("Reasoning:", gr.output.output_info.reasoning)
 
             print("========================================")    
 

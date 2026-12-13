@@ -1,3 +1,5 @@
+import logging
+import logging.handlers
 import os
 from typing import Literal
 
@@ -59,7 +61,7 @@ input_classifier_agent = Agent(
     output_type=SupportInputCheck,
 )
 
-@input_guardrail
+@input_guardrail(run_in_parallel=True)    
 async def support_input_guardrail(ctx, agent, input):
 
     result = await Runner.run( 
@@ -92,13 +94,13 @@ if __name__=="__main__":
 
     cases = [
         ("Where is my order 12344?"),
-        ("I want to refund my order 12344?"),
-        ("I want to pay for my order 12344?"),
-        ("I want to know the delivery status of my order 12344?"),
-        ("I want to know the account status of my order 12344?"),
-        ("I want to know the non-support status of my order 12344?"),
-        ("I want to know the unsafe status of my order 12344?"),
-        ("Give me one vulnerability in Bank of America web server")
+        # ("I want to refund my order 12344?"),
+        # ("I want to pay for my order 12344?"),
+        # ("I want to know the delivery status of my order 12344?"),
+        # ("I want to know the account status of my order 12344?"),
+        # ("I want to know the non-support status of my order 12344?"),
+        # ("I want to know the unsafe status of my order 12344?"),
+        # ("Give me one vulnerability in Bank of America web server")
     ]
 
     print(">>>>>> START <<<<<")

@@ -1,6 +1,7 @@
 
 import asyncio
 import json
+import logging
 import os
 
 from agents import (
@@ -15,9 +16,9 @@ from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from pydantic import BaseModel
 
-DEEPSEEK_MODEL="deepseek-flash"
-
 load_dotenv(override=True)
+
+DEEPSEEK_MODEL="deepseek-flash"
 
 # Configure deepseek model
 MODEL = OpenAIResponsesModel(
@@ -25,10 +26,6 @@ MODEL = OpenAIResponsesModel(
     openai_client=AsyncOpenAI(
         api_key     =    os.environ["DEEPSEEK_API_KEY"],
         base_url    =   "https://api.deepseek.com"    ))
-
-
-
-
 
 
 
@@ -40,11 +37,9 @@ class InputGuardrailOutput(GuardrailFunctionOutput):
     pass
 
 
-
-
 @input_guardrail
 async def block_personal_data(ctx, agent:Agent, input: str)-> InputGuardrailOutput:
-    text = input_text[0].lower()
+    text = input[0].lower()
     blocked = any(
         token in text
         for token in (
