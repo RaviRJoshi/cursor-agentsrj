@@ -1,23 +1,22 @@
 
-import os
 import asyncio
-import time
 import logging
+import os
+import time
 from typing import Literal
-
-from dotenv import load_dotenv
-from pydantic import BaseModel
-from openai import AsyncOpenAI
 
 from agents import (
     Agent,
-    Runner,
     GuardrailFunctionOutput,
     InputGuardrailTripwireTriggered,
     OpenAIResponsesModel,
-    input_guardrail,
+    Runner,
     function_tool,
+    input_guardrail,
 )
+from dotenv import load_dotenv
+from openai import AsyncOpenAI
+from pydantic import BaseModel
 
 # --------------------------------------------------
 # Configuration
