@@ -1,5 +1,3 @@
-import logging
-import logging.handlers
 import os
 from typing import Literal
 
