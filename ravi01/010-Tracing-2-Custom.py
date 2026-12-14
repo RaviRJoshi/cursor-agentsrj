@@ -1,7 +1,10 @@
 
 import logging
 
-from agents import Agent, Runner, custom_span, trace
+from agents import Agent, Runner, custom_span,
+from dotenv import load_dotenv
+
+loaa_dotenv(overide=True)
 
 logging.basicConfig(
     level=logging.INFO,
