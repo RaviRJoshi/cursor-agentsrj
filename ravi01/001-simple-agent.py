@@ -4,8 +4,6 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-
-
 @function_tool
 def multiply_tool(a: float, b: float) -> float:
     """Multiply two numbers and return their product."""
@@ -31,7 +29,7 @@ agent = Agent(
     instructions="You are a helpful assistant and are good at math. "\
         "Watch instructions carefully",
     model="gpt-5.6-luna",
-    tools=[multiply_tool, add_tool],
+    tools=[multiply_tool, add_tool, subtract_tool, divide_tool],
 )
 
 

@@ -97,6 +97,7 @@ if __name__ == "__main__":
     for caseid, case in cases:
         result = Runner.run_sync(triage_agent, caseid + " : " + case)
         print("---------------------")
+        print(f"case: {case}")
         print(f"$$$$$ Final Agent: {result.last_agent.name}")
         print(f"$$$$$ Final Output: {result.final_output}")
 

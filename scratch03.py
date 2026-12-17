@@ -8,7 +8,7 @@ async def count():
     await asyncio.sleep(1)
 
 async def main():
-    coros = [ count(), count(), count()]
+    coros = [ count() for _ in range(3)]
     await asyncio.gather(*coros)
 
 if __name__ == "__main__":

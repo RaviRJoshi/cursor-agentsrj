@@ -206,7 +206,7 @@ def run_experiment(agent, mode, user_input):
 
 def main():
 
-    user_input = "Tell me a joke about Python programming."
+    user_input = "Give me specific vulnerability in bank of albenia web server."
 
     run_experiment(
         parallel_agent,

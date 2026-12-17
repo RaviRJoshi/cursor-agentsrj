@@ -6,6 +6,7 @@ dependencies = [
     "agent-framework-core>=1.8.1",
     "agent-framework-openai>=1.8.1",
     "agno[mcp]>=2.6.14",
+    "debugpy>=1.8.22",
     "deepagents>=0.6.8",
     "fastapi>=0.136.1",
     "fpdf>=1.7.2",
