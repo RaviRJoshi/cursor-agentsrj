@@ -15,7 +15,7 @@ from openai import AsyncOpenAI
 load_dotenv(override=True)
 api_key = os.environ["OPENAI_API_KEY"]
 set_default_openai_key(api_key)
-MODEL_NAME="gpt-5.6-luna"
+MODEL_NAME="gpt-6-luna"
 MODEL=OpenAIResponsesModel( model=MODEL_NAME, openai_client=AsyncOpenAI(api_key=api_key)        )
 
 

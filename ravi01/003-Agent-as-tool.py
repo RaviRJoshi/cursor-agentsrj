@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-MODEL = "gpt-5.6-luna"
+MODEL = "gpt-6-luna"
 
 # Specialist 1
 billing_agent = Agent(

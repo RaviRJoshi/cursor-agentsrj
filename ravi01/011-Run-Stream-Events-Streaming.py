@@ -35,15 +35,15 @@ async def main():
 
     async for event in result.stream_events():
 
-        # if event.type == "agent_updated_stream_event":
-        #     print(
-        #         f"Active agent: {event.new_agent.name}"
-        #     )
+        if event.type == "agent_updated_stream_event":
+            print(
+                f"Active agent: {event.new_agent.name}"
+            )
 
-        # if event.type == "run_item_stream_event":
-        #     print(
-        #         f"Run item event: {event.name}"
-        #     )
+        if event.type == "run_item_stream_event":
+            print(
+                f"Run item event: {event.name}"
+            )
 
         print(f"{event.type}")
 
