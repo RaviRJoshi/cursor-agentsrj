@@ -17,9 +17,18 @@ Demonstrates:
 import logging
 import os
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
-from agents import Agent, AsyncOpenAI, OpenAIResponsesModel, Runner, function_tool
+from agents import (
+    Agent,
+    AsyncOpenAI,
+    OpenAIResponsesModel,
+    RunContextWrapper,
+    RunHooks,
+    Runner,
+    Tool,
+    function_tool,
+)
 from dotenv import load_dotenv
 from pydantic import BaseModel
 
@@ -56,6 +65,47 @@ logging.basicConfig(
 
 logger = logging.getLogger("billing")
 
+hooklogger = logging.getLogger("billing.hooks")
+
+class BillingRunHooks(RunHooks):
+    async def on_agent_start( self, context: Any, agent: Agent ) -> None:
+        logger.info ( "[AGENT START] %s", agent.name)
+
+    async def on_agent_end( self, context: Any, agent: Agent,
+    output: Any ) -> None:
+        usage = context.usage
+        logger.info(
+            "[AGENT END] %s | Requests=%s | Tokens=%s",
+            agent.name,
+            usage.requests,
+            usage.total_tokens )
+
+        async def on_tool_start(
+            self,
+            context: RunContextWrapper[Any],
+            agent: Agent,
+            tool: Tool
+        ) -> None:
+
+            logger.info(
+                "[TOOL START] Agent=%s | Tool=%s",
+                agent.name,
+                tool.name
+            )
+
+    async def on_tool_end(
+        self,
+        context: RunContextWrapper[Any],
+        agent: Agent,
+        tool: Tool,
+        result: Any
+    ) -> None:
+
+        logger.info(
+            "[TOOL END] Agent=%s | Tool=%s",
+            agent.name,
+            tool.name
+        )
 
 # --------------------------------------------------
 # 2. Domain model
@@ -107,7 +157,7 @@ class BillingRepository:
             )
         }
 
-    def get_order(self, order_id: str) -> OrderRecord | None:
+    def get_order(self, order_id: str) -> OrderRecord | None:              
 
         return self._orders.get(order_id)
 
@@ -300,8 +350,9 @@ def main() -> None:
 
             result = Runner.run_sync(
                 billing_agent,
-                case
-            )
+                case,
+                hooks=BillingRunHooks()
+           )
 
             print("\nAgent response:")
             print(result.final_output)
