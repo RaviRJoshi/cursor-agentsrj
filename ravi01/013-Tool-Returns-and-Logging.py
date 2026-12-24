@@ -80,18 +80,18 @@ class BillingRunHooks(RunHooks):
             usage.requests,
             usage.total_tokens )
 
-        async def on_tool_start(
-            self,
-            context: RunContextWrapper[Any],
-            agent: Agent,
-            tool: Tool
-        ) -> None:
+    async def on_tool_start(
+        self,
+        context: RunContextWrapper[Any],
+        agent: Agent,
+        tool: Tool
+    ) -> None:
 
-            logger.info(
-                "[TOOL START] Agent=%s | Tool=%s",
-                agent.name,
-                tool.name
-            )
+        logger.info(
+            "[TOOL START] Agent=%s | Tool=%s",
+            agent.name,
+            tool.name
+        )
 
     async def on_tool_end(
         self,
@@ -196,7 +196,7 @@ class BillingService:
             order.billed_amount - order.expected_amount
         )
 
-        if difference > Decimal("0"):
+        if difference > Decimal("0.0"):
 
             logger.info(
                 "Overcharge detected for order %s",
