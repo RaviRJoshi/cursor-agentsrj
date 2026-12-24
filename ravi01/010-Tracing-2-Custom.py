@@ -1,7 +1,7 @@
 
 import logging
 
-from agents import Agent, Runner, custom_span,
+from agents import Agent, Runner, custom_span, trace
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
@@ -11,6 +11,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s"
 )
 
+logger = logging.getLogger(__name__)
 
 def validate_customer(customer_id: str) -> bool:
     """Simulated customer validation."""
@@ -18,7 +19,7 @@ def validate_customer(customer_id: str) -> bool:
         "Validate Customer",
         data={"customer_id": customer_id}
     ):
-        logging.info("Validating customer: %s", customer_id)
+        logger.info("Validating customer: %s", customer_id)
 
         # Simulated validation
         return customer_id == "CUST-1001"
@@ -30,7 +31,7 @@ def check_subscription(customer_id: str) -> str:
         "Check Subscription",
         data={"customer_id": customer_id}
     ):
-        logging.info("Checking subscription: %s", customer_id)
+        logger.info("Checking subscription: %s", customer_id)
 
         # Simulated database result
         return "Premium"
@@ -75,7 +76,7 @@ def main() -> None:
             print(result.final_output)
 
     except Exception:
-        logging.exception("Customer support workflow failed.")
+        logger.exception("Customer support workflow failed.")
         raise
 
 
