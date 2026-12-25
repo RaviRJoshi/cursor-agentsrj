@@ -1,4 +1,5 @@
-from agents import Agent, Runner, function_tool
+from agents import     Agent,    Runner,    function_tool,
+
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
@@ -11,17 +12,13 @@ def multiply_tool(a: float, b:float)->float:
     
 agent = Agent(
     name = "Math Agent",
-    instructions="You are a helpful math tutor",
+    instructions="You are an amazing math tutor and a calculatot",
     model = MODEL,
     tools = [multiply_tool]
 )
 
-if __name__=="__main__":
-    cases = [
-        "multiply 4 by 20.44",
-    ]
-    
-    for case in cases:
-        result = Runner.run_sync(agent, case)
-   
-        print(f"Input: {case}\nOutput: {result.final_output}\n")
+case = "multiply 4 by 20.44",
+
+result = Runner.run_sync(agent, case)
+print(f"Input: {case}\nOutput: {result.final_output}\n")
+

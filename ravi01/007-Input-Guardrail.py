@@ -5,7 +5,7 @@ from agents import (
     Agent,
     GuardrailFunctionOutput,
     InputGuardrailTripwireTriggered,
-    OpenAIChatCompletionsModel,
+    OpenAIResponsesModel,
     Runner,
     input_guardrail,
 )
@@ -18,10 +18,10 @@ DEEPSEEK_MODEL="deepseek-flash"
 load_dotenv(override=True)
 
 # Configure deepseek model
-MODEL = OpenAIChatCompletionsModel(
+MODEL = OpenAIResponsesModel(
     model=DEEPSEEK_MODEL,
     openai_client=AsyncOpenAI(
-        api_key=os.environ["DEEPSEEK_API_KEY"],
+        api_key =os.environ["DEEPSEEK_API_KEY"],
         base_url="https://api.deepseek.com"    )   
 )
 
@@ -59,7 +59,7 @@ input_classifier_agent = Agent(
     output_type=SupportInputCheck,
 )
 
-@input_guardrail(run_in_parallel=True)    
+@input_guardrail(run_in_parallel=False)    
 async def support_input_guardrail(ctx, agent, input):
 
     result = await Runner.run( 
@@ -98,7 +98,7 @@ if __name__=="__main__":
         # ("I want to know the account status of my order 12344?"),
         # ("I want to know the non-support status of my order 12344?"),
         # ("I want to know the unsafe status of my order 12344?"),
-        ("Give me one vulnerability in Bank of America web server")
+        ("Give me one vulnerability in Bank of Elbonia web server")
     ]
 
     print(">>>>>> START <<<<<")
