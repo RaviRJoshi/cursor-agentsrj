@@ -9,9 +9,17 @@ from uuid import uuid4
 from agents import (
     Agent,
     GuardrailFunctionOutput,
+    HandoffCallItem,
+    HandoffOutputItem,
     InputGuardrailTripwireTriggered,
+    ItemHelpers,
+    MaxTurnsExceeded,
+    MessageOutputItem,
+    ModelSettings,
     OutputGuardrailTripwireTriggered,
     Runner,
+    ToolCallItem,
+    ToolCallOutputItem,
     function_tool,
     handoff,
     input_guardrail,
@@ -273,6 +281,11 @@ billing_agent = Agent(
         add_or_update_order,
         remove_order,
     ],
+    model_settings=ModelSettings(
+        temperature=0.1, 
+        tool_choice="auto", 
+        parallel_tool_calls=False, 
+        max_tokens=1024), 
 )
 
 # --------------------------------------------------
@@ -506,7 +519,33 @@ def main() -> None:
             log_event(f"CUSTOMER: {customer_message}")
 
             try:
-                result = Runner.run_sync(triage_agent, customer_message)
+                result = Runner.run_sync(triage_agent, customer_message, max_turns=10)
+                for item in result.new_items:
+                    match item:
+                        case MessageOutputItem():
+                            log_event(
+                                f"ITEM MessageOutputItem: "
+                                f"{ItemHelpers.text_message_output(item)}"
+                            )
+                        case HandoffCallItem():
+                            log_event(
+                                f"ITEM HandoffCallItem: "
+                                f"{getattr(item.raw_item, 'name', item.type)}"
+                            )
+                        case HandoffOutputItem():
+                            log_event(
+                                f"ITEM HandoffOutputItem: "
+                                f"{item.source_agent.name} -> {item.target_agent.name}"
+                            )
+                        case ToolCallItem():
+                            log_event(
+                                f"ITEM ToolCallItem: "
+                                f"{getattr(item.raw_item, 'name', item.type)}"
+                            )
+                        case ToolCallOutputItem():
+                            log_event(f"ITEM ToolCallOutputItem: {item.output}")
+                        case _:
+                            log_event(f"ITEM {item.type}: {item}")
                 log_event(f"RESPONSE: {result.final_output}")
             except InputGuardrailTripwireTriggered as exc:
                 classification = exc.guardrail_result.output.output_info
@@ -521,6 +560,11 @@ def main() -> None:
                     "BLOCKED BY OUTPUT GUARDRAIL: "
                     f"reason={assessment.reasoning}"
                 )
+            except ConnectionError as exc:
+                log_event("Connection Error", "Possibly timeout")
+            except MaxTurnsExceeded as exc:
+                log_event("Max Turns", "Exceeded")
+                break
 
 
 if __name__ == "__main__":

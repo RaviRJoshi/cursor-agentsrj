@@ -64,3 +64,26 @@
 #     instructions=instructions,
 #     model=deepseek_model,
 # )
+
+#------------------------------
+# PROVIDER = "openrouter"   # "gpt", "deepseek", or "openrouter"
+
+# def get_model(provider: str):
+#     if provider == "gpt":
+#         return "gpt-6-luna"  # plain string, default OpenAI client
+#     if provider == "deepseek":
+#         client = AsyncOpenAI(
+#             api_key=os.environ["DEEPSEEK_API_KEY"],
+#             base_url="https://api.deepseek.com",
+#         )
+#         return OpenAIResponsesModel(model="deepseek-flash", openai_client=client)
+#     if provider == "openrouter":
+#         client = AsyncOpenAI(
+#             base_url="https://openrouter.ai/api/v1",
+#             api_key=os.environ["OPENROUTER_API_KEY"],
+#         )
+#         return OpenAIResponsesModel(model="deepseek/deepseek-chat:free", openai_client=client)
+#     raise ValueError(provider)
+
+# MODEL = get_model(PROVIDER)
+

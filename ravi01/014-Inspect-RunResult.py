@@ -42,15 +42,7 @@ orders = Agent(name="Orders", model=MODEL, instructions="Use lookup_order, then 
 triage = Agent(name="Triage", model=MODEL, instructions="Hand off order questions to Orders.",
                handoffs=[orders], input_guardrails=[block_secrets])
 
-async def main():
-    print(">>>>> START <<<<<<")
-    try:
-        result = await Runner.run(triage, "Where is order A123?")
-    except InputGuardrailTripwireTriggered as e:
-        print("Blocked:", e.guardrail_result.output.output_info)
-        return
-
-    # 1. new_items
+def render_result(result) -> None:
     for item in result.new_items:
         match item:
             case MessageOutputItem():
@@ -65,7 +57,16 @@ async def main():
                 print("TOOL RESULT", item.output)
             case _:
                 print("OTHER", item.type)
+    
 
+
+
+async def main():
+    print(">>>>> START <<<<<<")
+    result = await Runner.run(triage, "Where is order A123?")
+
+    #1. Render result
+    render_result(result)
     # 2. typed output
     print("final_output_as")
     res = result.final_output_as(Resolution, raise_if_incorrect_type=True)
