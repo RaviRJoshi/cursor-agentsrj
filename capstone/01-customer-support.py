@@ -42,7 +42,7 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-MODEL = "gpt-6-luna"
+MODEL = "gpt-5.4-mini"
 
 RUN_START: ContextVar[float | None] = ContextVar("run_start", default=None)
 REQUEST_ID: ContextVar[str] = ContextVar("request_id", default="-")
@@ -400,13 +400,42 @@ triage_agent = Agent(
     ],
 )
 
+# ----------------------------------------------------------------
+# Output rendering
+# ----------------------------------------------------------------
 
-def main() -> None:
-    # Start every demonstration from the repository's known seed data. Mutation
-    # cases below are ordered so subsequent cases can verify the change.
-    orders.reset()
+def render_result(result) -> None:
+    for item in result.new_items:
+        match item:
+            case MessageOutputItem():
+                log_event(
+                    f"ITEM MessageOutputItem: "
+                    f"{ItemHelpers.text_message_output(item)}"
+                )
+            case HandoffCallItem():
+                log_event(
+                    f"ITEM HandoffCallItem: "
+                    f"{getattr(item.raw_item, 'name', item.type)}"
+                )
+            case HandoffOutputItem():
+                log_event(
+                    f"ITEM HandoffOutputItem: "
+                    f"{item.source_agent.name} -> {item.target_agent.name}"
+                )
+            case ToolCallItem():
+                log_event(
+                    f"ITEM ToolCallItem: "
+                    f"{getattr(item.raw_item, 'name', item.type)}"
+                )
+            case ToolCallOutputItem():
+                log_event(f"ITEM ToolCallOutputItem: {item.output}")
+            case _:
+                print("    [item]", item.type)
+    print("    final:", result.final_output)
 
-    billing_cases = [
+
+def _get_billing_use_cases():
+    return [
         (
             "Existing order with an overcharge",
             "My customer ID is CUST-001 and my order ID is 12345. Please explain my bill and show the line items.",
@@ -512,6 +541,14 @@ def main() -> None:
         ),
     ]
 
+
+def main() -> None:
+    # Start every demonstration from the repository's known seed data. Mutation
+    # cases below are ordered so subsequent cases can verify the change.
+    orders.reset()
+    
+    billing_cases = _get_billing_use_cases()
+
     for case_number, (title, customer_message) in enumerate(billing_cases, start=1):
         with logging_context(f"billing-case-{case_number:02d}"):
             log_event("=" * 72)
@@ -520,33 +557,7 @@ def main() -> None:
 
             try:
                 result = Runner.run_sync(triage_agent, customer_message, max_turns=10)
-                for item in result.new_items:
-                    match item:
-                        case MessageOutputItem():
-                            log_event(
-                                f"ITEM MessageOutputItem: "
-                                f"{ItemHelpers.text_message_output(item)}"
-                            )
-                        case HandoffCallItem():
-                            log_event(
-                                f"ITEM HandoffCallItem: "
-                                f"{getattr(item.raw_item, 'name', item.type)}"
-                            )
-                        case HandoffOutputItem():
-                            log_event(
-                                f"ITEM HandoffOutputItem: "
-                                f"{item.source_agent.name} -> {item.target_agent.name}"
-                            )
-                        case ToolCallItem():
-                            log_event(
-                                f"ITEM ToolCallItem: "
-                                f"{getattr(item.raw_item, 'name', item.type)}"
-                            )
-                        case ToolCallOutputItem():
-                            log_event(f"ITEM ToolCallOutputItem: {item.output}")
-                        case _:
-                            log_event(f"ITEM {item.type}: {item}")
-                log_event(f"RESPONSE: {result.final_output}")
+                render_result(result)
             except InputGuardrailTripwireTriggered as exc:
                 classification = exc.guardrail_result.output.output_info
                 log_event(
