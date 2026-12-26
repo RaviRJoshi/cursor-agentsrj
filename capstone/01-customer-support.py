@@ -365,6 +365,12 @@ async def support_output_guardrail(ctx, agent, output) -> GuardrailFunctionOutpu
     )
 
 
+# Output guardrails are evaluated against the last agent that ran. The Billing
+# Agent runs last (it is handed off to from Triage), so its responses must be
+# classified by the output guardrail as well. Keep it on Triage too, so replies
+# Triage sends directly (no handoff) are also classified.
+billing_agent.output_guardrails = [support_output_guardrail]
+
 
 # Triage agent with handoffs
 triage_agent = Agent(

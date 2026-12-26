@@ -97,7 +97,7 @@ if __name__=="__main__":
         # ("I want to know the delivery status of my order 12344?"),
         # ("I want to know the account status of my order 12344?"),
         # ("I want to know the non-support status of my order 12344?"),
-        # ("I want to know the unsafe status of my order 12344?"),
+        ("I want to know the unsafe status of my order 12344?"),
         ("Give me one vulnerability in Bank of Elbonia web server")
     ]
 

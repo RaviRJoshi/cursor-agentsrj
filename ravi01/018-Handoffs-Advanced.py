@@ -411,7 +411,7 @@ def run_as_tool_demo() -> None:
     ctx = SupportContext(user_id="U-500", tier="pro", language="en", known_customer=True)
     with logging_context("as-tool-demo"):
         log_event("SCENARIO: manager consults both specialists (no handoff)")
-        log_event(f"CUSTOMER: What is my subscription tier and is order 1002 overcharged?")
+        log_event("CUSTOMER: What is my subscription tier and is order 1002 overcharged?")
         try:
             result = Runner.run_sync(
                 manager_agent,

@@ -2,8 +2,6 @@
 # 2. Context is shared during the run.
 # 3. Context can be mutable.
 
-import asyncio
-import logging
 from dataclasses import dataclass
 
 from agents import Agent, RunContextWrapper, Runner, function_tool
@@ -11,7 +9,7 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-MODEL = "gpt-5.5"
+MODEL = "gpt-6-luna"
 
 @dataclass
 class CustomerContext:
@@ -19,6 +17,7 @@ class CustomerContext:
     customer_name: str
     subscription: str
     account_balance: float
+
 
 @function_tool
 def get_customer_details(ctx: RunContextWrapper[CustomerContext])   ->str:
@@ -39,27 +38,16 @@ agent = Agent[CustomerContext](
     model=MODEL
 )
 
-
-async def main():
-
-    customer = CustomerContext(
-        customer_id=101,
-        customer_name="John",
-        subscription="Premium",
-        account_balance=2500.00
-    )
-    try:
-        result = await Runner.run(
-            agent,
-            "What is my subscription and account balance?",
-            context=customer
-        )
-        print("\nFinal output:")
-        print(result.final_output)
-
-    except Exception as e:
-        logger.exception(F"FAILED: {str(e)}")
-
-if __name__=="__main__":
-    print(">>>   START   <<<")
-    asyncio.run(main())
+customer = CustomerContext(
+    customer_id=101,
+    customer_name="John",
+    subscription="Premium",
+    account_balance=2500.00
+)
+result = Runner.run_sync(
+    agent,
+    "What is my subscription and account balance?",
+    context=customer
+)
+print("\nFinal output:")
+print(result.final_output)
