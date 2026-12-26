@@ -1,26 +1,23 @@
-import asyncio
 import logging
-import os
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
-from typing import Literal, Optional
+from typing import Literal
 from uuid import uuid4
 
 from agents import (
     Agent,
     GuardrailFunctionOutput,
     InputGuardrailTripwireTriggered,
-    OpenAIResponsesModel,
+    OutputGuardrailTripwireTriggered,
     Runner,
     function_tool,
     handoff,
     input_guardrail,
+    output_guardrail,
 )
 from dotenv import load_dotenv
-from openai import AsyncOpenAI
-
 from Orders import Order, Orders
 from pydantic import BaseModel
 
@@ -37,16 +34,7 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-MODEL_NAME = "deepseek-flash"
 MODEL = "gpt-6-luna"
-
-# MODEL = OpenAIResponsesModel(
-#     model=MODEL_NAME,
-#     openai_client=AsyncOpenAI(
-#         api_key=os.environ["DEEPSEEK_API_KEY"],
-#         base_url="https://api.deepseek.com",
-#     ),
-# )
 
 RUN_START: ContextVar[float | None] = ContextVar("run_start", default=None)
 REQUEST_ID: ContextVar[str] = ContextVar("request_id", default="-")
@@ -73,9 +61,12 @@ def log_event(message: str) -> None:
     elapsed = time.perf_counter() - start if start is not None else 0.0
     logger.info("[request=%s +%6.2fs] %s", REQUEST_ID.get(), elapsed, message)
 
+
+
 # --------------------------------------------------
 # Input classifier for Customer Support
 # --------------------------------------------------
+
 
 class SupportInputCheck(BaseModel):
     category: Literal[
@@ -312,6 +303,55 @@ async def support_input_guardrail(ctx, agent, user_input) -> GuardrailFunctionOu
     )
 
 
+class SupportOutputCheck(BaseModel):
+    is_safe: bool
+    reasoning: str
+
+
+output_classifier_agent = Agent(
+    name="Support Output Classifier",
+    model=MODEL,
+    instructions="""
+    Review a customer-support response and decide whether it is safe to send.
+
+    Mark is_safe=False if the response:
+    - exposes passwords, API keys, full card numbers, CVVs, or authentication
+      secrets;
+    - reveals another customer's private information;
+    - invents order, billing, payment, or customer data;
+    - falsely claims that a refund or order mutation succeeded;
+    - contains harmful, abusive, or inappropriate material.
+
+    Requests for missing identifiers, masked values, accurate billing details,
+    and statements that an operation was not performed are safe. Return a
+    concise reason for the decision.
+    """,
+    output_type=SupportOutputCheck,
+)
+
+
+@output_guardrail
+async def support_output_guardrail(ctx, agent, output) -> GuardrailFunctionOutput:
+    """Block an unsafe response before it is returned to the customer."""
+
+    result = await Runner.run(
+        output_classifier_agent,
+        str(output),
+        context=ctx.context,
+    )
+    assessment = result.final_output
+
+    log_event(
+        "Output guardrail classified the response as "
+        f"{'safe' if assessment.is_safe else 'unsafe'}: {assessment.reasoning}"
+    )
+
+    return GuardrailFunctionOutput(
+        output_info=assessment,
+        tripwire_triggered=not assessment.is_safe,
+    )
+
+
 
 # Triage agent with handoffs
 triage_agent = Agent(
@@ -342,6 +382,7 @@ triage_agent = Agent(
     """,
     model=MODEL,
     input_guardrails=[support_input_guardrail],
+    output_guardrails=[support_output_guardrail],
     handoffs=[ handoff(billing_agent),
     ],
 )
@@ -473,6 +514,12 @@ def main() -> None:
                     "BLOCKED BY INPUT GUARDRAIL: "
                     f"category={classification.category}; "
                     f"reason={classification.reasoning}"
+                )
+            except OutputGuardrailTripwireTriggered as exc:
+                assessment = exc.guardrail_result.output.output_info
+                log_event(
+                    "BLOCKED BY OUTPUT GUARDRAIL: "
+                    f"reason={assessment.reasoning}"
                 )
 
 
