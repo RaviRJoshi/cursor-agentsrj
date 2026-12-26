@@ -48,7 +48,7 @@ This is important for production:
 - Retry policies / retry settings
 - `tool_use_behavior` and `StopAtTools`
 
-### 5. Advanced handoffs and dynamic agents — `018-Handoffs-Advanced.py`
+### 5. Advanced handoffs and dynamic agents — `018-Handoffs-Advanced.py` (implemented)
 Move beyond simple `handoffs=[...]`:
 - Callable `instructions(ctx, agent)` — e.g. personalize based on user context
 - Dynamic tool availability with `is_enabled`
@@ -56,6 +56,8 @@ Move beyond simple `handoffs=[...]`:
 - `agent.clone()` for variants
 - Clear rules for choosing handoff vs `agent.as_tool()`
 - `nest_handoff_history`
+
+See `ravi01/018-Handoffs-Advanced.py` for a runnable reference covering all six.
 
 ### 6. Tool guardrails — `019-Tool-Guardrails.py`
 You marked these as advanced, and they’re the natural next guardrail step:

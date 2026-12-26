@@ -571,10 +571,10 @@ def main() -> None:
                     "BLOCKED BY OUTPUT GUARDRAIL: "
                     f"reason={assessment.reasoning}"
                 )
-            except ConnectionError as exc:
-                log_event("Connection Error", "Possibly timeout")
-            except MaxTurnsExceeded as exc:
-                log_event("Max Turns", "Exceeded")
+            except ConnectionError:
+                log_event("Connection Error, Possibly timeout")
+            except MaxTurnsExceeded:
+                log_event("Max Turns Exceeded")
                 break
 
 
