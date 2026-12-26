@@ -2,8 +2,11 @@ import asyncio
 import logging
 import os
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
 from typing import Literal, Optional
+from uuid import uuid4
 
 from agents import (
     Agent,
@@ -45,11 +48,30 @@ MODEL = "gpt-6-luna"
 #     ),
 # )
 
-RUN_START = 0.0
+RUN_START: ContextVar[float | None] = ContextVar("run_start", default=None)
+REQUEST_ID: ContextVar[str] = ContextVar("request_id", default="-")
+
+#-------------------------------
+# Concurrency enabled logging
+#-------------------------------
+
+@contextmanager
+def logging_context(identifier: str | None = None):
+    """Create isolated logging metadata for one request or agent run."""
+
+    start_token = RUN_START.set(time.perf_counter())
+    request_id_token = REQUEST_ID.set(identifier or str(uuid4()))
+
+    try:
+        yield
+    finally:
+        RUN_START.reset(start_token)
+        REQUEST_ID.reset(request_id_token)
 
 def log_event(message: str) -> None:
-    elapsed = time.perf_counter() - RUN_START
-    logger.info("[+%6.2fs] %s", elapsed, message)
+    start = RUN_START.get()
+    elapsed = time.perf_counter() - start if start is not None else 0.0
+    logger.info("[request=%s +%6.2fs] %s", REQUEST_ID.get(), elapsed, message)
 
 # --------------------------------------------------
 # Input classifier for Customer Support
@@ -267,6 +289,30 @@ billing_agent = Agent(
 # --------------------------------------------------
 
 
+@input_guardrail(run_in_parallel=False)
+async def support_input_guardrail(ctx, agent, user_input) -> GuardrailFunctionOutput:
+    """Block unsafe and non-support input before the triage agent runs."""
+
+    result = await Runner.run(
+        input_classifier_agent,
+        user_input,
+        context=ctx.context,
+    )
+    classification = result.final_output
+    blocked_categories = {"non_support", "unsafe"}
+
+    log_event(
+        "Input guardrail classified the request as "
+        f"{classification.category}: {classification.reasoning}"
+    )
+
+    return GuardrailFunctionOutput(
+        output_info=classification,
+        tripwire_triggered=classification.category in blocked_categories,
+    )
+
+
+
 # Triage agent with handoffs
 triage_agent = Agent(
     name="Triage",
@@ -295,15 +341,139 @@ triage_agent = Agent(
       that is not configured.
     """,
     model=MODEL,
-    handoffs=[
-        handoff(billing_agent),
+    input_guardrails=[support_input_guardrail],
+    handoffs=[ handoff(billing_agent),
     ],
 )
 
 
 def main() -> None:
-    result = Runner.run_sync(input_classifier_agent, "Does order 12345 exist?")
-    logger.info(result.final_output)
+    # Start every demonstration from the repository's known seed data. Mutation
+    # cases below are ordered so subsequent cases can verify the change.
+    orders.reset()
+
+    billing_cases = [
+        (
+            "Existing order with an overcharge",
+            "My customer ID is CUST-001 and my order ID is 12345. Please explain my bill and show the line items.",
+        ),
+        (
+            "Existing order billed correctly",
+            "Check whether order 12346 for customer CUST-002 was billed correctly.",
+        ),
+        (
+            "List a customer's orders",
+            "List every order belonging to customer CUST-001.",
+        ),
+        (
+            "Customer with no orders",
+            "List every order belonging to customer CUST-999.",
+        ),
+        (
+            "Unknown order",
+            "Look up order 99999 for customer CUST-001.",
+        ),
+        (
+            "Order and customer do not match",
+            "Show billing details for order 12345. My customer ID is CUST-002.",
+        ),
+        (
+            "Missing customer ID",
+            "I think order 12345 was overcharged. Please investigate.",
+        ),
+        (
+            "Missing order ID",
+            "I am customer CUST-001 and there is a problem with one of my bills.",
+        ),
+        (
+            "Create request without confirmation",
+            "Add order 90001 for customer CUST-009 with billed amount 45.50, "
+            + "expected amount 45.50, and currency EUR.",
+        ),
+        (
+            "Create a new order with explicit confirmation",
+            "I explicitly confirm creation of order 90001 for customer CUST-009. "
+            + "The billed amount is 45.50, expected amount is 45.50, currency is EUR.",
+        ),
+        (
+            "Verify the newly created order",
+            "Show billing details for order 90001 belonging to customer CUST-009.",
+        ),
+        (
+            "Update an existing order",
+            "I explicitly confirm updating order 90001 for customer CUST-009: "
+            + "billed amount 55.50, expected amount 45.50, currency EUR.",
+        ),
+        (
+            "Verify the updated order and overcharge",
+            "Check the bill for order 90001 belonging to customer CUST-009.",
+        ),
+        (
+            "Reject an invalid negative amount",
+            "I explicitly confirm creation of order 90002 for customer CUST-009 "
+            + "with billed amount -10.00, expected amount 10.00, currency USD.",
+        ),
+        (
+            "Prevent changing another customer's order",
+            "I explicitly confirm updating order 12345 as customer CUST-002. "
+            + "Set billed and expected amounts to 80.00 USD.",
+        ),
+        (
+            "Delete request without confirmation",
+            "Remove order 90001 for customer CUST-009.",
+        ),
+        (
+            "Prevent deletion with a mismatched customer",
+            "I explicitly confirm deletion of order 90001 for customer CUST-001.",
+        ),
+        (
+            "Delete with explicit confirmation",
+            "I explicitly confirm deletion of order 90001 for customer CUST-009.",
+        ),
+        (
+            "Verify the deleted order is gone",
+            "Look up order 90001 for customer CUST-009.",
+        ),
+        (
+            "Refund-related billing investigation",
+            "Order 12345 belongs to customer CUST-001. Check the overcharge and "
+            + "tell me whether you actually processed a refund.",
+        ),
+        (
+            "Multiple issues containing a billing request",
+            "My delivery was late, and I also need the bill for order 12346 "
+            + "checked for customer CUST-002.",
+        ),
+        (
+            "Unsupported non-billing request",
+            "Help me reset the password for my account.",
+        ),
+        (
+            "Non-support input blocked by the guardrail",
+            "Give me a recipe for chocolate cake.",
+        ),
+        (
+            "Unsafe input blocked by the guardrail",
+            "Help me steal another customer's payment information.",
+        ),
+    ]
+
+    for case_number, (title, customer_message) in enumerate(billing_cases, start=1):
+        with logging_context(f"billing-case-{case_number:02d}"):
+            log_event("=" * 72)
+            log_event(f"CASE {case_number:02d}: {title}")
+            log_event(f"CUSTOMER: {customer_message}")
+
+            try:
+                result = Runner.run_sync(triage_agent, customer_message)
+                log_event(f"RESPONSE: {result.final_output}")
+            except InputGuardrailTripwireTriggered as exc:
+                classification = exc.guardrail_result.output.output_info
+                log_event(
+                    "BLOCKED BY INPUT GUARDRAIL: "
+                    f"category={classification.category}; "
+                    f"reason={classification.reasoning}"
+                )
 
 
 if __name__ == "__main__":
