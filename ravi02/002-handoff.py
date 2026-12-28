@@ -2,8 +2,16 @@
 # function_tool - Dynamic tool availability with is_enabled, controlls visibility to LLM
 # dynamic instructions based on context
 
-import logging
+# In openai agents sdk, I want to move beyond simple handoffs and agents as tools. I am now interested in following slightly advanced handoffs...
+# - Callable instructions(ctx, agent) — e.g. personalize based on user context
+# - Dynamic tool availability with is_enabled
+# - Handoff on_handoff, input_filter, input_type, handoff_description
+# - agent.clone() for variants
+# - Clear rules for choosing handoff vs agent.as_tool()
+# - nest_handoff_history
+
 import asyncio
+import logging
 from dataclasses import dataclass
 from typing import Literal
 

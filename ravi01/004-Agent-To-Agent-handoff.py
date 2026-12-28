@@ -22,7 +22,9 @@ from dotenv import load_dotenv
 load_dotenv(override=True)
 set_tracing_disabled(disabled=True)
 
-MODEL = "deepseek-flash"
+# MODEL = "deepseek-flash"
+
+_MODEL_NAME = "deepseek-flash"
 
 # Create DeepSeek client
 deepseek_client = AsyncOpenAI(
@@ -32,8 +34,8 @@ deepseek_client = AsyncOpenAI(
 
 
 # Configure model
-deepseek_model = OpenAIResponsesModel(
-    model=MODEL,
+MODEL = OpenAIResponsesModel(
+    model=_MODEL_NAME,
     openai_client=deepseek_client
 )
 
@@ -41,7 +43,7 @@ deepseek_model = OpenAIResponsesModel(
 
 account_agent = Agent(
     name="Account Agent",
-    model=deepseek_model,
+    model=MODEL,
     instructions="""
     You handle account verification.
 
@@ -53,7 +55,7 @@ account_agent = Agent(
 
 billing_agent = Agent(
     name="Billing Agent",
-    model=deepseek_model,
+    model=MODEL,
     instructions="""
     You handle billing issues.
 
@@ -66,7 +68,7 @@ billing_agent = Agent(
 
 triage_agent = Agent(
     name="Triage Agent",
-    model=deepseek_model,
+    model=MODEL,
     instructions="""
     You are the initial point of contact.
 

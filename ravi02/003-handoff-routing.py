@@ -3,24 +3,45 @@
 Triage decides which specialist should handle the request. The specialist
 receives the conversation history and owns interpretation and resolution.
 """
-
 import asyncio
 import logging
+import os
 from dataclasses import dataclass
+from typing import Literal
 
-from agents import Agent, ModelSettings, RunContextWrapper, Runner, function_tool
+from agents import (
+    Agent,
+    AsyncOpenAI,
+    ModelSettings,
+    OpenAIResponsesModel,
+    RunContextWrapper,
+    Runner,
+    function_tool,
+    handoff,
+)
 from dotenv import load_dotenv
+from pydantic import BaseModel
 
 load_dotenv(override=True)
 
 # Keep the model configured for your environment.
-MODEL = "gpt-6-luna"
+# MODEL = "gpt-6-luna"
+
+
+# Configure model
+MODEL = OpenAIResponsesModel(
+    model="deepseek-flash",
+    openai_client=AsyncOpenAI(  api_key=os.environ["DEEPSEEK_API_KEY"],
+                                base_url="https://api.deepseek.com" )
+)
+
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(levelname)s %(name)s: %(message)s",
 )
 logger = logging.getLogger("handoffs")
+
 
 
 @dataclass
@@ -47,6 +68,31 @@ def can_process_refund(
         and not user.suspended
         and user.can_refund
     )
+
+
+class BillingHandoffData(BaseModel):
+    priority: Literal ["log","medium","high"]
+    reason: Literal[
+        "refund",
+        "duplicate_charge",
+        "payment_failure",
+        "invoice_query",
+        "other",        
+    ]
+    summary: str
+
+def on_billing_handoff(
+    ctx: RunContextWrapper[UserContext],
+    data: BillingHandoffData,
+    ) -> None:
+
+    logger.info(
+        "Handoff to Billing Agent: user_id=%s reason=%s priority=%s",
+        ctx.context.user_id,
+        data.reason,
+        data.priority,
+    )
+    logger.info("Triage summary: %s", data.summary)
 
 
 @function_tool(is_enabled=can_process_refund)
@@ -95,13 +141,20 @@ If the customer asks for a refund and provides an order ID, use
 process_refund when that tool is available. If the tool is unavailable, explain
 that you cannot process the refund and provide the appropriate next step.
 Do not ask for information already present in the conversation or context.
+Answer concisely. DO NOT make information up on your own. DO NOT offer
+to escalate or advise any other steps. Just, simply answer.
 """
 
+_billing_agent_handoff_description = """
+"Handles invoices, payment failures, subscription charges, "
+"billing disputes, and refund requests."
+"""
 
 billing_agent = Agent[UserContext](
     name="Billing Agent",
     model=MODEL,
     instructions=billing_instructions,
+    handoff_description=_billing_agent_handoff_description,
     tools=[process_refund],
     model_settings=ModelSettings(parallel_tool_calls=False),
 )
@@ -128,7 +181,12 @@ triage_agent = Agent[UserContext](
     ),
     # The default handoff transfers the conversation to the specialist.
     # No input_type is needed: Triage is not constructing a custom payload.
-    handoffs=[billing_agent],
+    handoffs=[
+        handoff(
+            agent=billing_agent,
+            input_type=BillingHandoffData,
+            on_handoff=on_billing_handoff)
+        ],
 )
 
 
@@ -158,6 +216,33 @@ async def main() -> None:
         raise
 
     logger.info("Final response: %s", result.final_output)
+
+    logger.info("Starting customer-support run")
+
+    user2 = UserContext(
+        user_id="100",
+        name="John",
+        subscription="Premium",
+        suspended=False,
+        can_refund=False,
+    )
+    customer_message = (
+        "Am I eligible for a refund? My order ID is 12345."
+    )
+
+    try:
+        result = await Runner.run(
+            triage_agent,
+            customer_message,
+            context=user2,
+            max_turns=10,
+        )
+    except Exception:
+        logger.exception("Customer-support run failed")
+        raise
+
+    logger.info("Final response: %s", result.final_output)
+
 
 
 if __name__ == "__main__":
