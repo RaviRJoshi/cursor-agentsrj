@@ -2,6 +2,7 @@ import logging
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 from uuid import uuid4
@@ -70,9 +71,8 @@ def log_event(message: str) -> None:
     logger.info("[request=%s +%6.2fs] %s", REQUEST_ID.get(), elapsed, message)
 
 
-
 # --------------------------------------------------
-# Input classifier for Customer Support
+# Input classifier for Billing Agent
 # --------------------------------------------------
 
 
@@ -88,9 +88,7 @@ class SupportInputCheck(BaseModel):
     ]
     reasoning: str
 
-
-
-input_classifier_agent = Agent(
+billing_classifier_agent = Agent(
     name="Support Classifier",
     model=MODEL,
     instructions="""
@@ -298,7 +296,7 @@ async def support_input_guardrail(ctx, agent, user_input) -> GuardrailFunctionOu
     """Block unsafe and non-support input before the triage agent runs."""
 
     result = await Runner.run(
-        input_classifier_agent,
+        billing_classifier_agent,
         user_input,
         context=ctx.context,
     )
