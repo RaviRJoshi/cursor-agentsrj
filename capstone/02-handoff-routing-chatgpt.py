@@ -7,7 +7,7 @@ import asyncio
 import logging
 import os
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from agents import (
     Agent,
@@ -95,6 +95,13 @@ def on_billing_handoff(
     logger.info("Triage summary: %s", data.summary)
 
 
+def default_tool_error_function(
+    ctx: RunContextWrapper[Any],
+    error: Exception,
+    ) -> str:
+    logger.exception("Billing handoff failed", exc_info=error)
+    return "The billing handoff failed. Please try again."
+
 @function_tool(is_enabled=can_process_refund)
 async def process_refund(
     ctx: RunContextWrapper[UserContext],
@@ -175,6 +182,9 @@ billing_handoff = handoff(
 
     # Demonstration: remove structured tool items.
     input_filter=handoff_filters.remove_all_tools,
+
+    # Demonstrates handoff failure
+    failure_error_function=default_tool_error_function,
 )
 
 

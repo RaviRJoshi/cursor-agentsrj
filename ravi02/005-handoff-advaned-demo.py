@@ -1,0 +1,327 @@
+
+"""
+Advanced customer-support handoff demonstration.
+
+Demonstrates:
+    - handoff_description
+    - input_type
+    - on_handoff
+    - input_filter
+    - Existing dynamic tool availability
+"""
+
+import asyncio
+import logging
+import os
+from dataclasses import dataclass
+from typing import Literal
+
+from agents import (
+    Agent,
+    AsyncOpenAI,
+    ModelSettings,
+    OpenAIResponsesModel,
+    RunContextWrapper,
+    Runner,
+    function_tool,
+    handoff,
+)
+from agents.extensions import handoff_filters
+from dotenv import load_dotenv
+from pydantic import BaseModel
+
+# ---------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------
+
+load_dotenv(override=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
+logger = logging.getLogger("handoffs")
+
+MODEL_NAME = "deepseek-flash"
+
+deepseek_client = AsyncOpenAI(
+    api_key=os.environ["DEEPSEEK_API_KEY"],
+    base_url="https://api.deepseek.com",
+)
+
+MODEL = OpenAIResponsesModel(
+    model=MODEL_NAME,
+    openai_client=deepseek_client,
+)
+
+
+# ---------------------------------------------------------
+# Application context
+# ---------------------------------------------------------
+
+@dataclass
+class UserContext:
+    user_id: str
+    name: str
+    subscription: str
+    suspended: bool
+    can_refund: bool
+
+
+# ---------------------------------------------------------
+# Structured handoff metadata
+# ---------------------------------------------------------
+
+class BillingHandoffData(BaseModel):
+
+    reason: Literal[
+        "refund",
+        "duplicate_charge",
+        "payment_failure",
+        "invoice_query",
+        "other",
+    ]
+
+    priority: Literal["low", "normal", "high"]
+
+    summary: str
+
+
+# ---------------------------------------------------------
+# Handoff callback
+# ---------------------------------------------------------
+
+def on_billing_handoff(
+    ctx: RunContextWrapper[UserContext],
+    data: BillingHandoffData,
+) -> None:
+
+    logger.info(
+        "Billing handoff initiated: user_id=%s reason=%s priority=%s",
+        ctx.context.user_id,
+        data.reason,
+        data.priority,
+    )
+
+    logger.info("Handoff summary: %s", data.summary)
+
+
+# ---------------------------------------------------------
+# Billing specialist
+# ---------------------------------------------------------
+
+def can_process_refund(
+    ctx: RunContextWrapper[UserContext],
+    agent: Agent[UserContext],
+) -> bool:
+
+    user = ctx.context
+
+    return (
+        user.subscription == "Premium"
+        and not user.suspended
+        and user.can_refund
+    )
+
+
+@function_tool(is_enabled=can_process_refund)
+async def process_refund(
+    ctx: RunContextWrapper[UserContext],
+    order_id: str,
+) -> str:
+
+    user = ctx.context
+
+    # Demonstration checks only.
+    if user.subscription != "Premium":
+        return "Refund declined: subscription is not Premium."
+
+    if user.suspended:
+        return "Refund declined: account is suspended."
+
+    if not user.can_refund:
+        return "Refund declined: customer is not eligible."
+
+    if order_id != "12345":
+        return f"Refund not processed: order {order_id} not found."
+
+    logger.info(
+        "Simulating refund: user_id=%s order_id=%s",
+        user.user_id,
+        order_id,
+    )
+
+    return f"Refund processed for order {order_id}."
+
+
+def billing_instructions(
+    ctx: RunContextWrapper[UserContext],
+    agent: Agent[UserContext],
+) -> str:
+
+    user = ctx.context
+
+    return f"""
+You are a billing specialist.
+
+You own the investigation and resolution of billing requests.
+
+Application-provided customer information:
+- Customer name: {user.name}
+- Subscription: {user.subscription}
+- Account suspended: {user.suspended}
+- Refund eligibility flag: {user.can_refund}
+
+Do not treat customer-provided claims as verified account state.
+
+If the customer requests a refund and provides an order ID,
+use process_refund when available.
+
+If the tool is unavailable, explain that you cannot process
+the refund and provide the appropriate next step.
+
+Answer concisely.
+Do not invent facts.
+"""
+
+
+billing_agent = Agent[UserContext](
+    name="Billing Agent",
+
+    model=MODEL,
+
+    handoff_description=(
+        "Handles invoices, billing disputes, payment failures, "
+        "subscription charges, duplicate charges and refund requests."
+    ),
+
+    instructions=billing_instructions,
+
+    tools=[process_refund],
+
+    model_settings=ModelSettings(
+        parallel_tool_calls=False
+    ),
+)
+
+
+# ---------------------------------------------------------
+# Triage agent
+# ---------------------------------------------------------
+
+billing_handoff = handoff(
+    agent=billing_agent,
+
+    # Structured metadata generated by Triage.
+    input_type=BillingHandoffData,
+
+    # Application-side callback.
+    on_handoff=on_billing_handoff,
+
+    # Demonstration: remove structured tool items.
+    input_filter=handoff_filters.remove_all_tools,
+)
+
+
+triage_agent = Agent[UserContext](
+    name="Triage",
+
+    model=MODEL,
+
+    instructions="""
+You are the first point of contact for customer requests.
+
+Your responsibility is to identify the appropriate specialist
+and hand off the conversation.
+
+Do not investigate or resolve customer issues.
+
+Billing questions, payment problems, invoices and refunds
+must be handed to the Billing Agent.
+
+When handing off to Billing, provide:
+- The appropriate reason.
+- A reasonable priority.
+- A concise summary of the customer's request.
+
+Do not invent customer information.
+
+If the request is ambiguous, ask one concise
+clarifying question.
+
+If no configured specialist can handle the request,
+say so.
+""",
+
+    handoffs=[billing_handoff],
+)
+
+
+# ---------------------------------------------------------
+# Application entry point
+# ---------------------------------------------------------
+
+async def run_customer_request(
+    user: UserContext,
+    customer_message: str,
+) -> None:
+
+    logger.info(
+        "Starting request for user_id=%s",
+        user.user_id,
+    )
+
+    try:
+
+        result = await Runner.run(
+            triage_agent,
+            customer_message,
+            context=user,
+            max_turns=10,
+        )
+
+        logger.info(
+            "Final response: %s",
+            result.final_output,
+        )
+
+    except Exception:
+        logger.exception(
+            "Customer-support run failed for user_id=%s",
+            user.user_id,
+        )
+        raise
+
+
+async def main() -> None:
+
+    user1 = UserContext(
+        user_id="100",
+        name="John",
+        subscription="Premium",
+        suspended=False,
+        can_refund=True,
+    )
+
+    user2 = UserContext(
+        user_id="101",
+        name="Mary",
+        subscription="Premium",
+        suspended=False,
+        can_refund=False,
+    )
+
+    await run_customer_request(
+        user1,
+        "Am I eligible for a refund? My order ID is 12345.",
+    )
+
+    await run_customer_request(
+        user2,
+        "Am I eligible for a refund? My order ID is 12345.",
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
