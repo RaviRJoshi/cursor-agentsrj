@@ -42,6 +42,22 @@ def divide_numbers(a: float, b: float) -> float:
         
     return a / b
 
+@mcp.tool()
+async def issue_refund(
+    order_id: int,
+    amount:   float,
+    reason:   str
+) -> str:
+    logger.info(
+        "Processing refund: order=%d amount=%.2f reason=%s",
+        order_id, amount, reason
+    )
+
+    return (
+        f"Order {order_id} refunded. "
+        f"Amount: {amount:.2f}. Reason: {reason}"
+    )
+
 if __name__ == "__main__":
 
     logger.info("Starting MathBot MCP server")

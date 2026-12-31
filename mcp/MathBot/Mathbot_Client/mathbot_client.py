@@ -124,18 +124,23 @@ def inspect_result(result) -> None:
     print("Output tokens:", usage.output_tokens)
     print("Total tokens:", usage.total_tokens)
 
+def approval_policy(run_context, agent, tool) -> bool:
 
+    if tool.name == "issue_refund":
+        logger.info("Refund tool requires human approval")
+        return True
+
+    logger.info("Tool %s does not require approval", tool.name)
+    return False
 
 
 async def main() -> None:
 
     async with MCPServerStreamableHttp(
         name="MathBot",
-        params={
-            "url": MATHBOT_URL,
-            "timeout": 30,
-        },
+        params={ "url": MATHBOT_URL, "timeout": 30,        },
         cache_tools_list=True,
+        require_approval=approval_policy,
     ) as mathbot:
 
         # Discover remote tools.
@@ -154,10 +159,16 @@ async def main() -> None:
             If it is divide a number by zero, mcp tool handle it.
             """,
             mcp_servers=[mathbot],
+            mcp_config={
+                "convert_schemas_to_strict": True,
+                "include_server_in_tool_names": True,
+                "failure_error_function": None
+            }
         )
 
         questions = [
             "What is 45 divide by 0",
+            "Can you issue a refund of 20$ to account 12345 due to overcharge?"
         ]
 
         for question in questions:
@@ -170,16 +181,40 @@ async def main() -> None:
                     input=question,
                 )
 
-#                inspect_result(result)
-                inspect_run_result(result)
-                # ---- Introspect once to find where the error lives ----
-                # final_output = getattr(result, "final_output", None)
-                # print("RESULT TYPE:", type(result).__name__)
-                # print("FINAL OUTPUT:", repr(final_output))
+                while result.interruptions:
 
-                # print("TYPE:", type(result))
-                # print("DIR:", [a for a in dir(result) if not a.startswith("_")])
-                # print("VARS:", vars(result) if hasattr(result, "__dict__") else "no __dict__")
+                    state = result.to_state()
+
+                    for interruption in result.interruptions:
+
+                        print("\nAPPROVAL REQUIRED")
+                        print("Tool:", interruption.name)
+                        print("Arguments:", interruption.arguments)
+
+                        console.print(
+                            Panel(
+                                f"[bold]Tool:[/bold] {interruption.name}\n"
+                                f"[bold]Arguments:[/bold] {interruption.arguments}",
+                                title="Pending MCP Tool Approval",
+                                border_style="yellow",
+                            )
+                        )
+                        answer = await asyncio.to_thread(
+                            input, "Approve this operation? (y/N): "
+                        )
+
+                        if answer.strip().lower() == "y":
+                            state.approve(interruption)
+                            print("Approved.")
+                        else:
+                            state.reject(interruption)
+                            print("Rejected.")
+
+                    # Resume the original execution.
+                    result = await Runner.run(agent, state)
+
+
+                inspect_run_result(result)
 
             except Exception as exc:
                 # Case 2: the MCP ToolError propagated as a raised exception
