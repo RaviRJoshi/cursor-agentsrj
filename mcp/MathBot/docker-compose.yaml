@@ -1,0 +1,13 @@
+
+services:
+  mathbot:
+    build:
+      context: ./Mathbot_Server
+      dockerfile: Dockerfile
+
+    container_name: mathbot-server
+
+    restart: unless-stopped
+
+    ports:
+      - "18000:18000"
