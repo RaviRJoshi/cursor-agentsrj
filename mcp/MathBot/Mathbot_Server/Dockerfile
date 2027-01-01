@@ -7,7 +7,7 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY mathbot_server.py .
+COPY mathbot_server_mcp_1.3.py .
 
 EXPOSE 18000
 
